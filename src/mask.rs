@@ -248,6 +248,7 @@ unsafe fn frame_s390x_vector(key: &mut [u8; 4], input: &mut [u8]) {
 /// sufficiently large inputs, it masks in chunks of 32 bytes per
 /// instruction, applying the fallback method on all remaining data.
 #[cfg(all(feature = "nightly", target_arch = "loongarch64"))]
+#[clippy::msrv = "1.101.0"]
 #[target_feature(enable = "lasx")]
 unsafe fn frame_lasx_vector(key: &mut [u8; 4], input: &mut [u8]) {
     use std::arch::loongarch64::{lasx_xvld, lasx_xvxor_v, m256i};
@@ -282,6 +283,7 @@ unsafe fn frame_lasx_vector(key: &mut [u8; 4], input: &mut [u8]) {
 /// sufficiently large inputs, it masks in chunks of 16 bytes per
 /// instruction, applying the fallback method on all remaining data.
 #[cfg(all(feature = "nightly", target_arch = "loongarch64"))]
+#[clippy::msrv = "1.101.0"]
 #[target_feature(enable = "lsx")]
 unsafe fn frame_lsx_vector(key: &mut [u8; 4], input: &mut [u8]) {
     use std::arch::loongarch64::{lsx_vld, lsx_vxor_v, m128i};
