@@ -75,7 +75,16 @@ impl Debug for Connector {
 }
 
 /// A stream that might be protected with TLS.
-#[expect(clippy::large_enum_variant)] // Only one or two of these will be used
+#[cfg_attr(
+    any(
+        feature = "native-tls",
+        feature = "rustls-native-roots",
+        feature = "rustls-webpki-roots",
+        feature = "rustls-platform-verifier",
+        feature = "rustls-bring-your-own-connector"
+    ),
+    expect(clippy::large_enum_variant)
+)] // Only one or two of these will be used
 #[derive(Debug)]
 pub enum MaybeTlsStream<S> {
     /// Unencrypted socket stream.
