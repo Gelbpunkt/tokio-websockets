@@ -33,6 +33,7 @@ pub(super) struct WebSocketProtocol {
     pub(super) role: Role,
     /// The [`Limits`] imposed on this stream.
     pub(super) limits: Limits,
+    release_read_buffer_at: Option<usize>,
     /// Opcode of the full message.
     fragmented_message_opcode: OpCode,
     /// Index up to which the payload was processed (unmasked and validated).
@@ -44,10 +45,11 @@ pub(super) struct WebSocketProtocol {
 impl WebSocketProtocol {
     /// Creates a new WebSocket codec.
     #[cfg(any(feature = "client", feature = "server"))]
-    pub(super) fn new(role: Role, limits: Limits) -> Self {
+    pub(super) fn new(role: Role, limits: Limits, release_read_buffer_at: Option<usize>) -> Self {
         Self {
             role,
             limits,
+            release_read_buffer_at,
             fragmented_message_opcode: OpCode::Continuation,
             payload_processed: 0,
             validator: Validator::new(),
@@ -226,7 +228,17 @@ impl Decoder for WebSocketProtocol {
         // Advance the offset into the payload body
         src.advance(offset);
         // Take the payload
-        let payload = src.split_to(payload_length).freeze();
+        let payload = if self
+            .release_read_buffer_at
+            .is_some_and(|min| payload_length >= min)
+            && opcode == OpCode::Binary
+            && fin
+            && src.len() == payload_length
+        {
+            mem::take(src).freeze()
+        } else {
+            src.split_to(payload_length).freeze()
+        };
 
         if !fin && opcode != OpCode::Continuation {
             // First frame of a multi-frame message
@@ -242,5 +254,34 @@ impl Decoder for WebSocketProtocol {
             payload,
             is_final: fin,
         }))
+    }
+}
+
+#[cfg(all(test, any(feature = "client", feature = "server")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_isolated_binary_frame_can_take_the_read_buffer() {
+        let mut codec = WebSocketProtocol::new(Role::Client, Limits::default(), Some(4));
+        let mut input = BytesMut::from(&b"\x82\x04data"[..]);
+
+        let frame = codec.decode(&mut input).unwrap().unwrap();
+        assert_eq!(frame.payload, &b"data"[..]);
+        assert_eq!(input.capacity(), 0);
+        assert!(frame.payload.try_into_mut().is_ok());
+    }
+
+    #[test]
+    fn releasing_a_large_frame_preserves_following_and_fragmented_frames() {
+        let mut codec = WebSocketProtocol::new(Role::Client, Limits::default(), Some(4));
+        let mut input = BytesMut::from(&b"\x82\x04data\x02\x04more"[..]);
+
+        let frame = codec.decode(&mut input).unwrap().unwrap();
+        assert_eq!(frame.payload, &b"data"[..]);
+        assert_eq!(&input[..], b"\x02\x04more");
+        let fragment = codec.decode(&mut input).unwrap().unwrap();
+        assert_eq!(fragment.payload, &b"more"[..]);
+        assert!(!fragment.payload.is_unique());
     }
 }
