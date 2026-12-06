@@ -577,6 +577,7 @@ pub struct Config {
     /// Threshold of queued up bytes after which the underlying I/O is flushed
     /// before the sink is declared ready. The default is 8 KiB.
     pub(super) flush_threshold: usize,
+    /// Minimum payload size for transferring the read buffer to a binary frame.
     pub(super) release_read_buffer_at: Option<usize>,
 }
 

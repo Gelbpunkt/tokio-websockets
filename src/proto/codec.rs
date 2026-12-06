@@ -33,6 +33,7 @@ pub(super) struct WebSocketProtocol {
     pub(super) role: Role,
     /// The [`Limits`] imposed on this stream.
     pub(super) limits: Limits,
+    /// Retention policy from [`crate::Config::release_read_buffer_at`].
     release_read_buffer_at: Option<usize>,
     /// Opcode of the full message.
     fragmented_message_opcode: OpCode,
