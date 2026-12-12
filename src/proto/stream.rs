@@ -279,6 +279,27 @@ where
         self.inner.into_inner()
     }
 
+    /// Updates internal state on stream errors.
+    fn handle_error(&mut self, error: &Error) {
+        if matches!(error, Error::Io(_)) || self.state == StreamState::ClosedByUs {
+            self.state = StreamState::CloseAcknowledged;
+        } else {
+            self.state = StreamState::ClosedByPeer;
+
+            match error {
+                Error::Protocol(e) => self.queue_frame(Frame::from(e)),
+                Error::PayloadTooLong { max_len, .. } => self.queue_frame(
+                    Message::close(
+                        Some(CloseCode::MESSAGE_TOO_BIG),
+                        &format!("max length: {max_len}"),
+                    )
+                    .into(),
+                ),
+                _ => {}
+            }
+        }
+    }
+
     /// Attempt to pull out the next frame from the [`Framed`] this stream and
     /// from that update the stream's internal state.
     ///
@@ -314,31 +335,9 @@ where
             ))?;
         }
 
-        let frame = match ready!(Pin::new(&mut self.inner).poll_next(cx)) {
-            Some(Ok(frame)) => frame,
-            Some(Err(e)) => {
-                if matches!(e, Error::Io(_)) || self.state == StreamState::ClosedByUs {
-                    self.state = StreamState::CloseAcknowledged;
-                } else {
-                    self.state = StreamState::ClosedByPeer;
-
-                    match &e {
-                        Error::Protocol(e) => self.queue_frame(Frame::from(e)),
-                        Error::PayloadTooLong { max_len, .. } => self.queue_frame(
-                            Message::close(
-                                Some(CloseCode::MESSAGE_TOO_BIG),
-                                &format!("max length: {max_len}"),
-                            )
-                            .into(),
-                        ),
-                        _ => {}
-                    }
-                }
-                return Poll::Ready(Some(Err(e)));
-            }
-            None => return Poll::Ready(None),
+        let Some(frame) = ready!(Pin::new(&mut self.inner).poll_next(cx)?) else {
+            return Poll::Ready(None);
         };
-
         match frame.opcode {
             OpCode::Close => match self.state {
                 StreamState::Active => {
@@ -426,8 +425,12 @@ where
         let max_len = self.inner.decoder().limits.max_payload_len;
 
         loop {
-            let (opcode, payload, fin) = match ready!(self.as_mut().poll_next_frame(cx)?) {
-                Some(frame) => (frame.opcode, frame.payload, frame.is_final),
+            let (opcode, payload, fin) = match ready!(self.as_mut().poll_next_frame(cx)) {
+                Some(Ok(frame)) => (frame.opcode, frame.payload, frame.is_final),
+                Some(Err(error)) => {
+                    self.handle_error(&error);
+                    return Poll::Ready(Some(Err(error)));
+                }
                 None => return Poll::Ready(None),
             };
             let len = self.partial_payload.len() + payload.len();
@@ -439,7 +442,9 @@ where
                 self.partial_opcode = opcode;
                 self.partial_payload = BytesMut::from(payload);
             } else if len > max_len {
-                return Poll::Ready(Some(Err(Error::PayloadTooLong { len, max_len })));
+                let error = Error::PayloadTooLong { len, max_len };
+                self.handle_error(&error);
+                return Poll::Ready(Some(Err(error)));
             } else {
                 self.partial_payload.extend_from_slice(&payload);
             }
