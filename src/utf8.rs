@@ -53,6 +53,11 @@ impl Validator {
         }
     }
 
+    /// Returns `true` if the validator does not contains a partial codepoint.
+    pub fn is_empty(&self) -> bool {
+        self.partial_codepoint_len == 0
+    }
+
     /// Resets the validator state.
     #[inline]
     pub fn reset(&mut self) {
