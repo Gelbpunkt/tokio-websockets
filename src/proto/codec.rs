@@ -160,10 +160,9 @@ impl Decoder for WebSocketProtocol {
             }
         }
 
+        let is_text = opcode == OpCode::Text
+            || (opcode == OpCode::Continuation && self.fragmented_message_opcode == OpCode::Text);
         if payload_length != 0 {
-            let is_text = opcode == OpCode::Text
-                || (opcode == OpCode::Continuation
-                    && self.fragmented_message_opcode == OpCode::Text);
             let payload_available = (src.len() - offset).min(payload_length);
             let is_complete = payload_available == payload_length;
 
@@ -214,6 +213,8 @@ impl Decoder for WebSocketProtocol {
                     src.get_unchecked(offset + 2..offset + payload_length)
                 })?;
             }
+        } else if is_text && fin && !self.validator.is_empty() {
+            return Err(Error::Protocol(ProtocolError::InvalidUtf8));
         }
 
         // Advance the offset into the payload body
