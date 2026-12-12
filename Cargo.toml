@@ -111,7 +111,7 @@ required-features = ["server"]
 
 [[example]]
 name = "utf8_benchmark_client"
-required-features = ["client"]
+required-features = ["client", "fastrand"]
 
 [[example]]
 name = "utf8_benchmark_server"
