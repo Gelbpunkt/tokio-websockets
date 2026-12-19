@@ -2,8 +2,10 @@
 
 use std::time::Duration;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
-use tokio::time::timeout;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt, duplex},
+    time::timeout,
+};
 use tokio_websockets::{ClientBuilder, Error, upgrade::Error as UpgradeError};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
