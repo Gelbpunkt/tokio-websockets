@@ -68,11 +68,11 @@ impl Decoder for Codec {
 
         let ws_accept_header = header(response.headers, "Sec-WebSocket-Accept")?;
         let mut ws_accept = [0; 20];
-        STANDARD
-            .decode_slice_unchecked(ws_accept_header, &mut ws_accept)
+        let ws_accept_len = STANDARD
+            .decode_slice(ws_accept_header, &mut ws_accept)
             .map_err(|_| Error::WrongWebSocketAccept)?;
 
-        if self.ws_accept != ws_accept {
+        if ws_accept_len != ws_accept.len() || self.ws_accept != ws_accept {
             return Err(crate::Error::Upgrade(Error::WrongWebSocketAccept));
         }
 
