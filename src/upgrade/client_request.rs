@@ -117,8 +117,8 @@ impl Decoder for Codec<'_> {
 
         let mut builder = http::request::Builder::new();
         if let Some(m) = request.method {
-            let method =
-                http::method::Method::from_bytes(m.as_bytes()).expect("httparse method is valid");
+            let method = http::method::Method::from_bytes(m.as_bytes())
+                .map_err(|_| Error::Parsing(httparse::Error::Token))?;
             builder = builder.method(method);
         }
 
@@ -146,7 +146,7 @@ impl Decoder for Codec<'_> {
         // You have to build the request before you can assign headers: https://github.com/hyperium/http/issues/91
         let mut request = builder
             .body(())
-            .expect("httparse sees the request as valid");
+            .map_err(|_| Error::Parsing(httparse::Error::Token))?;
         *request.headers_mut() = header_map;
 
         let ws_accept =
