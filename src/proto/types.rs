@@ -577,6 +577,8 @@ pub struct Config {
     /// Threshold of queued up bytes after which the underlying I/O is flushed
     /// before the sink is declared ready. The default is 8 KiB.
     pub(super) flush_threshold: usize,
+    /// Minimum payload size for transferring the read buffer to a binary frame.
+    pub(super) release_read_buffer_at: Option<usize>,
 }
 
 impl Config {
@@ -604,6 +606,18 @@ impl Config {
 
         self
     }
+
+    /// Releases the read buffer after a complete binary frame at or above
+    /// this payload size, when there are no trailing bytes to decode.
+    ///
+    /// This can save memory on idle connections and let a consumer take
+    /// ownership of the frame allocation. The next read can allocate a new
+    /// buffer. The default, `None`, keeps the buffer for reuse.
+    #[must_use]
+    pub fn release_read_buffer_at(mut self, threshold: Option<usize>) -> Self {
+        self.release_read_buffer_at = threshold;
+        self
+    }
 }
 
 impl Default for Config {
@@ -611,6 +625,7 @@ impl Default for Config {
         Self {
             frame_size: 4 * 1024 * 1024,
             flush_threshold: 8 * 1024,
+            release_read_buffer_at: None,
         }
     }
 }

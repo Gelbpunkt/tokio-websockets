@@ -209,7 +209,10 @@ where
     #[cfg(any(feature = "client", feature = "server"))]
     pub(crate) fn from_raw_stream(stream: T, role: Role, config: Config, limits: Limits) -> Self {
         Self {
-            inner: FramedRead::new(stream, WebSocketProtocol::new(role, limits)),
+            inner: FramedRead::new(
+                stream,
+                WebSocketProtocol::new(role, limits, config.release_read_buffer_at),
+            ),
             config,
             state: StreamState::Active,
             partial_payload: BytesMut::new(),
@@ -228,7 +231,9 @@ where
         limits: Limits,
     ) -> Self {
         Self {
-            inner: framed.map_decoder(|_| WebSocketProtocol::new(role, limits)),
+            inner: framed.map_decoder(|_| {
+                WebSocketProtocol::new(role, limits, config.release_read_buffer_at)
+            }),
             config,
             state: StreamState::Active,
             partial_payload: BytesMut::new(),
