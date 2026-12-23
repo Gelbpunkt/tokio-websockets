@@ -96,9 +96,9 @@ impl CloseCode {
     /// to negotiate one or more extension, but the server didn't return them in
     /// the response message of the WebSocket handshake.
     pub const MANDATORY_EXTENSION: Self = Self::constant(1010);
-    /// Server is terminating the connection because it encountered an
+    /// Remote endpoint is terminating the connection because it encountered an
     /// unexpected condition that prevented it from fulfilling the request.
-    pub const INTERNAL_SERVER_ERROR: Self = Self::constant(1011);
+    pub const INTERNAL_ERROR: Self = Self::constant(1011);
     /// Service is restarted. A client may reconnect, and if it choses to do,
     /// should reconnect using a randomized delay of 5--30s.
     pub const SERVICE_RESTART: Self = Self::constant(1012);
