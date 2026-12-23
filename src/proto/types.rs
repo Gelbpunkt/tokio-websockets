@@ -105,6 +105,7 @@ impl CloseCode {
     /// Service is experiencing overload. A client should only connect to a
     /// different IP (when there are multiple for the target) or reconnect to
     /// the same IP upon user action.
+    #[doc(alias = "SERVICE_UNAVAILABLE", alias = "TRY_AGAIN_LATER")]
     pub const SERVICE_OVERLOAD: Self = Self::constant(1013);
     /// The server was acting as a gateway or proxy and received an invalid
     /// response from the upstream server. This is similar to the HTTP 502
