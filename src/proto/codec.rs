@@ -123,33 +123,31 @@ impl Decoder for WebSocketProtocol {
 
         let mut offset = 2;
 
-        // Close frames must be at least 2 bytes in length
-        if opcode == OpCode::Close && payload_length == 1 {
-            return Err(Error::Protocol(ProtocolError::InvalidPayloadLength));
-        } else if payload_length > 125 {
-            if opcode.is_control() {
+        match payload_length {
+            // Close frames must be at least 2 bytes in length
+            1 if opcode == OpCode::Close => {
                 return Err(Error::Protocol(ProtocolError::InvalidPayloadLength));
             }
-
-            if payload_length == 126 {
-                // A conversion from 2 u8s to a u16 cannot fail
-                payload_length =
-                    u16::from_be_bytes(get_buf_if_space!(src, 2..4).try_into().unwrap()) as usize;
-                if payload_length <= 125 {
-                    return Err(Error::Protocol(ProtocolError::InvalidPayloadLength));
-                }
-                offset = 4;
-            } else if payload_length == 127 {
-                // A conversion from 8 u8s to a u64 cannot fail
-                payload_length =
-                    u64::from_be_bytes(get_buf_if_space!(src, 2..10).try_into().unwrap()) as usize;
-                if u16::try_from(payload_length).is_ok() {
-                    return Err(Error::Protocol(ProtocolError::InvalidPayloadLength));
-                }
-                offset = 10;
-            } else {
-                debug_assert!(false, "7 bit value expected to be <= 127");
+            126.. if opcode.is_control() => {
+                return Err(Error::Protocol(ProtocolError::InvalidPayloadLength));
             }
+            // A conversion from 2 u8s to a u16 cannot fail
+            126 => match u16::from_be_bytes(get_buf_if_space!(src, 2..4).try_into().unwrap()) {
+                ..=125 => return Err(Error::Protocol(ProtocolError::InvalidPayloadLength)),
+                val => {
+                    payload_length = val as usize;
+                    offset = 4;
+                }
+            },
+            // A conversion from 8 u8s to a u64 cannot fail
+            127 => match u64::from_be_bytes(get_buf_if_space!(src, 2..10).try_into().unwrap()) {
+                ..=65535 => return Err(Error::Protocol(ProtocolError::InvalidPayloadLength)),
+                val => {
+                    payload_length = val as usize;
+                    offset = 10;
+                }
+            },
+            _ => {}
         }
 
         if payload_length > self.limits.max_payload_len {
