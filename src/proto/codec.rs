@@ -34,7 +34,7 @@ pub(super) struct WebSocketProtocol {
     /// The [`Limits`] imposed on this stream.
     pub(super) limits: Limits,
     /// Opcode of the full message.
-    fragmented_message_opcode: OpCode,
+    message_opcode: OpCode,
     /// Index up to which the payload was processed (unmasked and validated).
     payload_processed: usize,
     /// UTF-8 validator.
@@ -48,7 +48,7 @@ impl WebSocketProtocol {
         Self {
             role,
             limits,
-            fragmented_message_opcode: OpCode::Continuation,
+            message_opcode: OpCode::Continuation,
             payload_processed: 0,
             validator: Validator::new(),
         }
@@ -56,7 +56,7 @@ impl WebSocketProtocol {
 
     /// Takes the fragmented message opcode.
     pub(super) fn take_message_opcode(&mut self) -> OpCode {
-        mem::replace(&mut self.fragmented_message_opcode, OpCode::Continuation)
+        mem::replace(&mut self.message_opcode, OpCode::Continuation)
     }
 }
 
@@ -96,16 +96,17 @@ impl Decoder for WebSocketProtocol {
         // Bits 4-7
         let opcode = OpCode::try_from(first_two_bytes[0] & 0xF)?;
 
-        if opcode.is_control() {
-            if !fin {
-                return Err(Error::Protocol(ProtocolError::FragmentedControlFrame));
-            }
-        } else if self.fragmented_message_opcode == OpCode::Continuation {
-            if opcode == OpCode::Continuation {
+        match opcode {
+            OpCode::Continuation if self.message_opcode == OpCode::Continuation => {
                 return Err(Error::Protocol(ProtocolError::InvalidOpcode));
             }
-        } else if opcode != OpCode::Continuation {
-            return Err(Error::Protocol(ProtocolError::InvalidOpcode));
+            OpCode::Text | OpCode::Binary if self.message_opcode != OpCode::Continuation => {
+                return Err(Error::Protocol(ProtocolError::InvalidOpcode));
+            }
+            OpCode::Close | OpCode::Ping | OpCode::Pong if !fin => {
+                return Err(Error::Protocol(ProtocolError::FragmentedControlFrame));
+            }
+            _ => {}
         }
 
         // Bit 0
@@ -168,7 +169,7 @@ impl Decoder for WebSocketProtocol {
         }
 
         let is_text = opcode == OpCode::Text
-            || (opcode == OpCode::Continuation && self.fragmented_message_opcode == OpCode::Text);
+            || (opcode == OpCode::Continuation && self.message_opcode == OpCode::Text);
         if payload_length != 0 {
             let payload_available = (src.len() - offset).min(payload_length);
             let is_complete = payload_available == payload_length;
@@ -229,9 +230,9 @@ impl Decoder for WebSocketProtocol {
         // Take the payload
         let payload = src.split_to(payload_length).freeze();
 
-        if !fin && opcode != OpCode::Continuation {
+        if !fin && matches!(opcode, OpCode::Text | OpCode::Binary) {
             // First frame of a multi-frame message
-            self.fragmented_message_opcode = opcode;
+            self.message_opcode = opcode;
         }
         // In all other cases, we have either a continuation or control frame,
         // neither of which change change the opcode being assembled
