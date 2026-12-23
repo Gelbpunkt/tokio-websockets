@@ -83,6 +83,9 @@ impl CloseCode {
     pub const UNSUPPORTED_DATA: Self = Self::constant(1003);
     /// No status code was actually present.
     pub const NO_STATUS_RECEIVED: Self = Self::constant(1005);
+    /// Connection was closed abnormally, e.g., without sending or receiving a
+    /// `Close` control frame.
+    pub const ABNORMAL_CLOSURE: Self = Self::constant(1006);
     /// Endpoint is terminating the connection because it has received data
     /// within a message that was not consistent with the type of the message.
     pub const INVALID_FRAME_PAYLOAD_DATA: Self = Self::constant(1007);
@@ -111,6 +114,9 @@ impl CloseCode {
     /// response from the upstream server. This is similar to the HTTP 502
     /// status code.
     pub const BAD_GATEWAY: Self = Self::constant(1014);
+    /// Connection was closed due to a failure to perform a TLS handshake (e.g., the
+    /// server certificate can't be verified).
+    pub const TLS_HANDSHAKE: Self = Self::constant(1015);
 }
 
 impl CloseCode {
