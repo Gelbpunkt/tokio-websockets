@@ -254,6 +254,9 @@ impl Connector {
             feature = "rustls-platform-verifier"
         ))]
         {
+            // TODO: Migrate to ClientConfig::builder_with_provider in a semver
+            // breaking release
+            #[expect(deprecated)]
             let config_builder = ClientConfig::builder();
 
             #[cfg(feature = "rustls-platform-verifier")]
