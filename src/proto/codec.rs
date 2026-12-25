@@ -174,7 +174,7 @@ impl Decoder for WebSocketProtocol {
 
             let payload = if masked && (is_complete || is_text) {
                 let (l, r) = unsafe { src.split_at_mut_unchecked(offset) };
-                let mask = unsafe { l.get_unchecked_mut(l.len() - 4..).try_into().unwrap() };
+                let mask = unsafe { l.last_chunk_mut().unwrap_unchecked() };
                 // SAFETY: self.payload_processed <= payload_length
                 let payload =
                     unsafe { r.get_unchecked_mut(self.payload_processed..payload_available) };

@@ -451,10 +451,7 @@ impl Message {
                 // least 2 bytes long
                 unsafe {
                     CloseCode::try_from(u16::from_be_bytes(
-                        self.payload
-                            .get_unchecked(0..2)
-                            .try_into()
-                            .unwrap_unchecked(),
+                        *self.payload.first_chunk().unwrap_unchecked(),
                     ))
                     .unwrap_unchecked()
                 }
